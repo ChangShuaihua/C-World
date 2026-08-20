@@ -1,0 +1,51 @@
+services:
+  backend:
+    build: ./backend
+    container_name: cworld-backend
+    environment:
+      DATABASE_URL: mysql+pymysql://cworld:cworld_pass@mysql:3306/cworld?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    env_file:
+      - ./backend/.env
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mysql
+      - redis
+    volumes:
+      - ./backend/data:/app/data
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    container_name: cworld-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+  mysql:
+    image: mysql:8.0
+    container_name: cworld-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: cworld_root
+      MYSQL_DATABASE: cworld
+      MYSQL_USER: cworld
+      MYSQL_PASSWORD: cworld_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  redis:
+    image: redis:7-alpine
+    container_name: cworld-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  mysql_data:

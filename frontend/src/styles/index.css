@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f3ea;      /* 宣纸白 */
+  --color-ink: #1c1917;        /* 墨黑 */
+  --color-wisdom: #2563eb;     /* 智慧蓝 */
+  --color-cinnabar: #b42318;   /* 朱砂红 */
+  --color-ai-start: #2563eb;   /* AI 渐变起 */
+  --color-ai-end: #7c3aed;     /* AI 渐变止 */
+
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 悬浮输入框的 AI 渐变描边 */
+.ai-gradient {
+  background: linear-gradient(90deg, var(--color-ai-start), var(--color-ai-end));
+}
+
+/* 消息 Markdown 基础排版 */
+.markdown-body {
+  line-height: 1.7;
+  word-break: break-word;
+}
+.markdown-body p {
+  margin: 0.5em 0;
+}
+.markdown-body code {
+  background: rgba(28, 25, 23, 0.06);
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+.markdown-body pre {
+  background: #1c1917;
+  color: #f7f3ea;
+  padding: 12px 16px;
+  border-radius: 12px;
+  overflow-x: auto;
+  margin: 0.75em 0;
+}
+.markdown-body pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.5em;
+  margin: 0.5em 0;
+}
+.markdown-body li {
+  margin: 0.25em 0;
+}

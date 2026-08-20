@@ -1,0 +1,35 @@
+# Web 框架
+fastapi
+uvicorn[standard]
+python-multipart
+
+# 数据与配置
+sqlalchemy
+pymysql
+alembic
+pydantic
+pydantic-settings
+
+# 认证
+pyjwt
+bcrypt
+
+# 缓存
+redis
+
+# LangChain 生态
+langchain
+langchain-core
+langchain-openai
+langchain-community
+langchain-text-splitters
+langchain-chroma
+langchain-huggingface
+
+# 向量库与本地 embedding
+chromadb
+sentence-transformers
+
+# 文档解析
+pypdf
+docx2txt
