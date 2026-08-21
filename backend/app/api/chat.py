@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_user_from_token
+from app.core.deps import get_current_user
 from app.database import get_db
 from app.models.user import User
 from app.schemas.chat import (
@@ -10,7 +10,9 @@ from app.schemas.chat import (
     ChatResponse,
     ConversationCreate,
     ConversationOut,
+    ConversationRename,
     MessageOut,
+    StreamRequest,
 )
 from app.services import chat_service
 
@@ -29,6 +31,26 @@ def create_conversation(
 @router.get("/conversations", response_model=list[ConversationOut])
 def list_conversations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return chat_service.list_conversations(db, user.id)
+
+
+@router.patch("/conversations/{conversation_id}", response_model=ConversationOut)
+def rename_conversation(
+    conversation_id: int,
+    payload: ConversationRename,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return chat_service.rename_conversation(db, user.id, conversation_id, payload.title)
+
+
+@router.delete("/conversations/{conversation_id}")
+def delete_conversation(
+    conversation_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    chat_service.delete_conversation(db, user.id, conversation_id)
+    return {"ok": True}
 
 
 @router.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])
@@ -52,20 +74,15 @@ def chat(
     return ChatResponse(message=answer, conversation_id=conversation_id)
 
 
-@router.get("/stream")
+@router.post("/stream")
 def chat_stream(
-    message: str = Query(..., description="用户问题"),
-    conversation_id: int | None = Query(None),
-    use_knowledge: bool = Query(False),
-    token: str | None = Query(None, description="EventSource 无法带 header,经 query 传 token"),
+    payload: StreamRequest,
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    user = get_user_from_token(token, db) if token else None
-    if user is None:
-        raise HTTPException(status_code=401, detail="未登录")
-
+    """流式问答(POST + SSE)。token 走 Authorization header,避免 URL 泄露。"""
     return StreamingResponse(
-        chat_service.stream_chat(user.id, message, conversation_id, use_knowledge),
+        chat_service.stream_chat(user.id, payload.message, payload.conversation_id, payload.use_knowledge),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

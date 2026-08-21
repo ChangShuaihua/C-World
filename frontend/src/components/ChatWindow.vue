@@ -18,8 +18,12 @@ async function scrollToBottom() {
   }
 }
 
+// 只监听消息数量变化和最后一条消息的内容,避免每次 token 都全量遍历
 watch(() => props.messages.length, scrollToBottom)
-watch(() => props.messages.map((m) => m.content).join(''), scrollToBottom)
+watch(
+  () => props.messages[props.messages.length - 1]?.content,
+  scrollToBottom,
+)
 </script>
 
 <template>
@@ -36,10 +40,11 @@ watch(() => props.messages.map((m) => m.content).join(''), scrollToBottom)
 
     <div v-else class="mx-auto flex max-w-3xl flex-col gap-5">
       <MessageCard
-        v-for="m in messages"
+        v-for="(m, index) in messages"
         :key="m.id"
         :message="m"
         :streaming="streaming"
+        :active-streaming="streaming && index === messages.length - 1 && m.role === 'assistant'"
       />
     </div>
   </div>

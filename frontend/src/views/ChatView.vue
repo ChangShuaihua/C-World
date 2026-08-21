@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { buildStreamUrl } from '@/api/chat'
+import { ref } from 'vue'
+
+import { streamChat } from '@/api/chat'
 import ChatInput from '@/components/ChatInput.vue'
 import ChatWindow from '@/components/ChatWindow.vue'
 import Sidebar from '@/components/Sidebar.vue'
 import { useChatStore } from '@/store/chat'
 
 const chatStore = useChatStore()
+const abortController = ref<AbortController | null>(null)
 
 function send(payload: { text: string; useKnowledge: boolean }) {
   if (!payload.text.trim() || chatStore.streaming) return
   doSend(payload.text, payload.useKnowledge)
+}
+
+function stop() {
+  abortController.value?.abort()
 }
 
 async function doSend(text: string, useKnowledge: boolean) {
@@ -24,27 +31,30 @@ async function doSend(text: string, useKnowledge: boolean) {
   chatStore.messages.push({ id: assistantId, role: 'assistant', content: '', create_time: new Date().toISOString() })
   chatStore.streaming = true
 
-  const source = new EventSource(buildStreamUrl(text, conversationId, useKnowledge))
+  abortController.value = new AbortController()
 
-  source.onmessage = (e) => {
-    if (e.data === '[DONE]') {
-      source.close()
-      chatStore.streaming = false
-      chatStore.loadConversations()
-      return
-    }
-    try {
-      const { delta } = JSON.parse(e.data)
+  try {
+    await streamChat({
+      message: text,
+      conversationId,
+      useKnowledge,
+      signal: abortController.value.signal,
+      onDelta: (delta) => {
+        const msg = chatStore.messages.find((m) => m.id === assistantId)
+        if (msg) msg.content += delta
+      },
+    })
+  } catch (e: any) {
+    if (e?.name !== 'AbortError') {
       const msg = chatStore.messages.find((m) => m.id === assistantId)
-      if (msg) msg.content += delta
-    } catch {
-      /* 忽略非 JSON 帧 */
+      if (msg && !msg.content) {
+        msg.content = '⚠️ 生成失败,请稍后重试'
+      }
     }
-  }
-
-  source.onerror = () => {
-    source.close()
+  } finally {
     chatStore.streaming = false
+    abortController.value = null
+    chatStore.loadConversations()
   }
 }
 </script>
@@ -54,7 +64,7 @@ async function doSend(text: string, useKnowledge: boolean) {
     <Sidebar />
     <main class="flex min-w-0 flex-1 flex-col">
       <ChatWindow :messages="chatStore.messages" :streaming="chatStore.streaming" />
-      <ChatInput :streaming="chatStore.streaming" @send="send" />
+      <ChatInput :streaming="chatStore.streaming" @send="send" @stop="stop" />
     </main>
   </div>
 </template>

@@ -1,0 +1,15 @@
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+data
+.git
+.gitignore
+.env
+.env.*
+.vscode
+.idea
+.DS_Store
+*.log
+alembic/versions/*.pyc

@@ -1,15 +1,18 @@
 import json
+import logging
 
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.services.llm_service import get_chat_model
 from app.services.rag.retriever import SYSTEM_PROMPT, build_knowledge_system_prompt, retrieve
 
+logger = logging.getLogger(__name__)
 DEFAULT_TITLE = "新对话"
 
 
@@ -19,6 +22,26 @@ def create_conversation(db: Session, user_id: int, title: str | None = None) -> 
     db.commit()
     db.refresh(conv)
     return conv
+
+
+def rename_conversation(db: Session, user_id: int, conversation_id: int, title: str) -> Conversation:
+    conv = db.get(Conversation, conversation_id)
+    if not conv or conv.user_id != user_id:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    conv.title = title[:100] or DEFAULT_TITLE
+    db.commit()
+    db.refresh(conv)
+    return conv
+
+
+def delete_conversation(db: Session, user_id: int, conversation_id: int) -> None:
+    conv = db.get(Conversation, conversation_id)
+    if not conv or conv.user_id != user_id:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    db.query(Message).filter(Message.conversation_id == conversation_id).delete()
+    db.delete(conv)
+    db.commit()
+    logger.info("删除会话: user_id=%s conversation_id=%s", user_id, conversation_id)
 
 
 def list_conversations(db: Session, user_id: int) -> list[Conversation]:
@@ -71,12 +94,18 @@ def _build_messages(
         system_content = SYSTEM_PROMPT
 
     messages: list = [SystemMessage(content=system_content)]
-    history = (
+
+    # 只取最近 N 轮历史,避免长对话爆 token(一轮=user+assistant 两条)
+    max_messages = settings.MAX_HISTORY_TURNS * 2
+    recent = (
         db.query(Message)
         .filter(Message.conversation_id == conversation_id)
-        .order_by(Message.create_time.asc())
+        .order_by(Message.create_time.desc())
+        .limit(max_messages)
         .all()
     )
+    history = list(reversed(recent))
+
     for m in history:
         if m.role == "user":
             messages.append(HumanMessage(content=m.content))

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 const emit = defineEmits<{
   (e: 'send', payload: { text: string; useKnowledge: boolean }): void
+  (e: 'stop'): void
 }>()
 
 defineProps<{ streaming: boolean }>()
@@ -39,8 +40,16 @@ function submit() {
             📚 知识库问答{{ useKnowledge ? ' 开' : '' }}
           </button>
           <button
+            v-if="streaming"
+            class="rounded-xl bg-ink/10 px-4 py-2 text-sm font-medium text-ink transition hover:bg-ink/15"
+            @click="emit('stop')"
+          >
+            停止
+          </button>
+          <button
+            v-else
             class="rounded-xl bg-gradient-to-r from-wisdom to-ai-end px-4 py-2 text-sm font-medium text-paper transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="streaming || !text.trim()"
+            :disabled="!text.trim()"
             @click="submit"
           >
             发送

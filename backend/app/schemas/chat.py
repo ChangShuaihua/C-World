@@ -9,6 +9,12 @@ class ChatRequest(BaseModel):
     use_knowledge: bool = False
 
 
+class StreamRequest(BaseModel):
+    message: str
+    conversation_id: int | None = None
+    use_knowledge: bool = False
+
+
 class ChatResponse(BaseModel):
     message: str
     conversation_id: int
@@ -16,6 +22,10 @@ class ChatResponse(BaseModel):
 
 class ConversationCreate(BaseModel):
     title: str | None = None
+
+
+class ConversationRename(BaseModel):
+    title: str
 
 
 class ConversationOut(BaseModel):

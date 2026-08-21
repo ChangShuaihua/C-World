@@ -21,6 +21,14 @@ export function createConversation(title?: string) {
   return http.post<Conversation>('/chat/conversations', { title })
 }
 
+export function renameConversation(id: number, title: string) {
+  return http.patch<Conversation>(`/chat/conversations/${id}`, { title })
+}
+
+export function deleteConversation(id: number) {
+  return http.delete(`/chat/conversations/${id}`)
+}
+
 export function getMessages(conversationId: number) {
   return http.get<Message[]>(`/chat/conversations/${conversationId}/messages`)
 }
@@ -33,13 +41,78 @@ export function chat(message: string, conversationId?: number, useKnowledge = fa
   })
 }
 
-/** 构造 SSE 流地址(EventSource 无法带 header,token 走 query)。 */
-export function buildStreamUrl(message: string, conversationId?: number, useKnowledge = false) {
+export interface StreamChatOptions {
+  message: string
+  conversationId?: number
+  useKnowledge?: boolean
+  /** 每个 token 到达时的回调 */
+  onDelta?: (delta: string) => void
+  /** 用于中止请求 */
+  signal?: AbortSignal
+}
+
+/**
+ * 流式问答:fetch + ReadableStream 手动解析 SSE。
+ * 相比 EventSource,支持 Authorization header(token 不泄露到 URL)和 AbortController(可停止生成)。
+ */
+export async function streamChat({ message, conversationId, useKnowledge = false, onDelta, signal }: StreamChatOptions): Promise<void> {
   const base = import.meta.env.VITE_API_BASE || '/api'
-  const params = new URLSearchParams({ message })
-  if (conversationId) params.set('conversation_id', String(conversationId))
-  if (useKnowledge) params.set('use_knowledge', 'true')
   const token = localStorage.getItem('cworld_token')
-  if (token) params.set('token', token)
-  return `${base}/chat/stream?${params.toString()}`
+
+  const response = await fetch(`${base}/chat/stream`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: token ? `Bearer ${token}` : '',
+    },
+    body: JSON.stringify({
+      message,
+      conversation_id: conversationId,
+      use_knowledge: useKnowledge,
+    }),
+    signal,
+  })
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('cworld_token')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
+    throw new Error(`HTTP ${response.status}`)
+  }
+
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('响应体为空')
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+
+    // SSE 消息以 \n\n 分隔
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop() || ''
+
+    for (const part of parts) {
+      const lines = part.split('\n')
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6)
+          if (data === '[DONE]') return
+          try {
+            const { delta } = JSON.parse(data)
+            if (delta) onDelta?.(delta)
+          } catch {
+            /* 忽略非 JSON 帧 */
+          }
+        }
+      }
+    }
+  }
 }

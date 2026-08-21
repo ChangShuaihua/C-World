@@ -3,6 +3,8 @@ import { ref } from 'vue'
 
 const emit = defineEmits<{ (e: 'upload', file: File): void }>()
 
+defineProps<{ disabled?: boolean }>()
+
 const inputRef = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
 
@@ -26,7 +28,10 @@ function onDrop(e: DragEvent) {
 <template>
   <div
     class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 bg-white/50 px-6 py-12 text-center transition"
-    :class="dragging ? 'border-wisdom bg-wisdom/5' : 'hover:border-wisdom/40'"
+    :class="[
+      dragging ? 'border-wisdom bg-wisdom/5' : 'hover:border-wisdom/40',
+      disabled ? 'pointer-events-none opacity-50' : '',
+    ]"
     @click="pick"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"

@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 
 import {
   createConversation,
+  deleteConversation,
   getMessages,
   listConversations,
+  renameConversation,
   type Conversation,
   type Message,
 } from '@/api/chat'
@@ -31,6 +33,19 @@ export const useChatStore = defineStore('chat', {
       this.currentConversationId = id
       const { data } = await getMessages(id)
       this.messages = data
+    },
+    async renameConversation(id: number, title: string) {
+      await renameConversation(id, title)
+      const conv = this.conversations.find((c) => c.id === id)
+      if (conv) conv.title = title
+    },
+    async removeConversation(id: number) {
+      await deleteConversation(id)
+      this.conversations = this.conversations.filter((c) => c.id !== id)
+      if (this.currentConversationId === id) {
+        this.currentConversationId = null
+        this.messages = []
+      }
     },
   },
 })
