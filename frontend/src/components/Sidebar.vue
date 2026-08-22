@@ -18,13 +18,15 @@ onMounted(() => {
   chatStore.loadConversations()
 })
 
-function newChat() {
-  chatStore.newConversation()
+async function newChat() {
+  await chatStore.newConversation()
+  await router.push('/chat')
 }
 
-function selectConversation(id: number) {
+async function selectConversation(id: number) {
   if (editingId.value === id) return
-  chatStore.selectConversation(id)
+  await chatStore.selectConversation(id)
+  await router.push('/chat')
 }
 
 function startEdit(id: number, title: string) {
@@ -130,8 +132,20 @@ function logout() {
     <div class="border-t border-ink/10 p-3">
       <div class="flex items-center justify-between">
         <span class="truncate text-sm text-ink/70">{{ authStore.user?.username }}</span>
+        <router-link to="/profile" class="profile-avatar flex h-8 w-8 items-center justify-center rounded-full bg-wisdom text-xs font-semibold text-paper transition hover:-translate-y-0.5 hover:shadow-md" title="个人中心">
+          <img v-if="authStore.user?.avatar" :src="authStore.user.avatar" alt="头像" class="h-full w-full object-cover" />
+          <span v-else>{{ (authStore.user?.username || 'U').slice(0, 1).toUpperCase() }}</span>
+        </router-link>
+        <router-link to="/profile" class="text-xs text-ink/50 transition hover:text-wisdom">个人中心</router-link>
         <button class="text-xs text-ink/40 transition hover:text-cinnabar" @click="logout">退出</button>
       </div>
     </div>
   </aside>
 </template>
+
+<style scoped>
+.border-t a:not(.profile-avatar),
+.border-t button { display: none; }
+.profile-avatar { display: flex !important; visibility: visible !important; }
+.profile-avatar { width: 2.75rem !important; height: 2.75rem !important; overflow: hidden; }
+</style>

@@ -44,9 +44,10 @@ export function chat(message: string, conversationId?: number, useKnowledge = fa
 export interface StreamChatOptions {
   message: string
   conversationId?: number
-  useKnowledge?: boolean
   /** 每个 token 到达时的回调 */
-  onDelta?: (delta: string) => void
+  onDelta?: (delta: string) => void | Promise<void>
+  onToolEvent?: (event: { type: string; name: string; arguments?: Record<string, unknown>; message?: string; success?: boolean }) => void
+  onStatus?: (status: string) => void
   /** 用于中止请求 */
   signal?: AbortSignal
 }
@@ -55,7 +56,7 @@ export interface StreamChatOptions {
  * 流式问答:fetch + ReadableStream 手动解析 SSE。
  * 相比 EventSource,支持 Authorization header(token 不泄露到 URL)和 AbortController(可停止生成)。
  */
-export async function streamChat({ message, conversationId, useKnowledge = false, onDelta, signal }: StreamChatOptions): Promise<void> {
+export async function streamChat({ message, conversationId, onDelta, onToolEvent, onStatus, signal }: StreamChatOptions): Promise<void> {
   const base = import.meta.env.VITE_API_BASE || '/api'
   const token = localStorage.getItem('cworld_token')
 
@@ -68,7 +69,6 @@ export async function streamChat({ message, conversationId, useKnowledge = false
     body: JSON.stringify({
       message,
       conversation_id: conversationId,
-      use_knowledge: useKnowledge,
     }),
     signal,
   })
@@ -101,13 +101,18 @@ export async function streamChat({ message, conversationId, useKnowledge = false
 
     for (const part of parts) {
       const lines = part.split('\n')
+      let eventType = 'message'
       for (const line of lines) {
+        if (line.startsWith('event: ')) eventType = line.slice(7)
         if (line.startsWith('data: ')) {
           const data = line.slice(6)
           if (data === '[DONE]') return
           try {
-            const { delta } = JSON.parse(data)
-            if (delta) onDelta?.(delta)
+            const payload = JSON.parse(data)
+            if (eventType === 'thinking') onStatus?.(payload.status || '正在思考...')
+            if (eventType.startsWith('tool_')) onToolEvent?.({ type: eventType, ...payload })
+            const { delta } = payload
+            if (delta) await onDelta?.(delta)
           } catch {
             /* 忽略非 JSON 帧 */
           }

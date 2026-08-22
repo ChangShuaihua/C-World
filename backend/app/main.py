@@ -1,9 +1,11 @@
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, chat, knowledge
+from app.api import auth, chat, knowledge, tools
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
@@ -14,6 +16,8 @@ setup_logging()
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title=settings.APP_NAME)
+Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=str(Path(settings.UPLOAD_DIR).parent)), name="media")
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,6 +32,7 @@ register_exception_handlers(app)
 app.include_router(auth.router, prefix=settings.API_PREFIX)
 app.include_router(chat.router, prefix=settings.API_PREFIX)
 app.include_router(knowledge.router, prefix=settings.API_PREFIX)
+app.include_router(tools.router, prefix=settings.API_PREFIX)
 
 
 @app.get("/")

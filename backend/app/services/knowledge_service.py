@@ -14,6 +14,21 @@ from app.services.rag.loader import load_document
 from app.services.rag.splitter import get_splitter
 
 ALLOWED_SUFFIXES = {".pdf", ".docx", ".doc", ".md", ".markdown", ".txt"}
+ALLOWED_TYPES = {".pdf": {"application/pdf"}, ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"}, ".doc": {"application/msword", "application/octet-stream"}, ".md": {"text/markdown", "text/plain", "application/octet-stream"}, ".markdown": {"text/markdown", "text/plain", "application/octet-stream"}, ".txt": {"text/plain", "application/octet-stream"}}
+
+
+def validate_upload(filename: str, content_type: str, content: bytes) -> None:
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(status_code=400, detail="不支持的文件类型")
+    if content_type and content_type not in ALLOWED_TYPES[suffix]:
+        raise HTTPException(status_code=400, detail="文件类型与扩展名不匹配")
+    if not content:
+        raise HTTPException(status_code=400, detail="文件不能为空")
+    if suffix == ".pdf" and not content.startswith(b"%PDF"):
+        raise HTTPException(status_code=400, detail="PDF 文件内容无效")
+    if suffix == ".docx" and not content.startswith(b"PK"):
+        raise HTTPException(status_code=400, detail="DOCX 文件内容无效")
 
 
 def save_upload(db: Session, user_id: int, filename: str, content: bytes) -> tuple[KnowledgeFile, str]:

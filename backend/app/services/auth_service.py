@@ -12,6 +12,10 @@ logger = logging.getLogger(__name__)
 
 
 def _validate_password_strength(username: str, password: str) -> None:
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="密码至少需要 8 位")
+    if not any(char.isalpha() for char in password) or not any(char.isdigit() for char in password):
+        raise HTTPException(status_code=400, detail="密码必须同时包含字母和数字，可以包含符号")
     """密码强度校验:不能全数字、不能与用户名相同。"""
     if password.isdigit():
         raise HTTPException(status_code=400, detail="密码不能全为数字")
@@ -83,4 +87,22 @@ def authenticate_user(db: Session, username: str, password: str) -> User:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
     _clear_login_failures(username)
     logger.info("用户登录成功: %s (id=%s)", username, user.id)
+    return user
+
+
+def update_profile(db: Session, user: User, username: str | None, current_password: str | None, password: str | None, avatar: str | None) -> User:
+    if username is not None and username != user.username:
+        if db.query(User).filter(User.username == username, User.id != user.id).first():
+            raise HTTPException(status_code=400, detail="用户名已存在")
+        user.username = username
+    if password is not None:
+        if not current_password or not verify_password(current_password, user.password):
+            raise HTTPException(status_code=400, detail="当前密码不正确")
+        _validate_password_strength(user.username, password)
+        user.password = hash_password(password)
+        user.token_version += 1
+    if avatar is not None:
+        user.avatar = avatar or None
+    db.commit()
+    db.refresh(user)
     return user

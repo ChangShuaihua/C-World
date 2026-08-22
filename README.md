@@ -1,78 +1,242 @@
-# C World
+# C_World
 
-融合人工智能与知识管理能力的 AI Agent 平台。
+C_World 是一个融合 AI 对话、会话管理和私有知识库问答的 Agent 平台。
 
-> C = Connect(连接)· Cognition(认知)· Create(创造)
+当前后端基于 FastAPI、SQLAlchemy、MySQL、Redis、LangChain 和 ChromaDB；前端基于 Vue 3、TypeScript、Vite 和 Pinia。
 
-## 技术栈
+## 功能
 
-- **前端**:Vue3 + TypeScript + Vite + Pinia + Vue Router + TailwindCSS v4 + Axios + SSE
-- **后端**:FastAPI + SQLAlchemy + MySQL + Redis + LangChain + ChromaDB
-- **LLM**:默认 DeepSeek(OpenAI 兼容协议,可配置)
+- 用户注册、登录和 JWT 鉴权
+- 多会话管理、重命名和删除
+- 普通 AI 对话和 SSE 流式输出
+- PDF、DOCX、Markdown、TXT 文档上传
+- 文档解析、切片、Embedding 和向量检索
+- 基于用户隔离的知识库问答
+- MySQL 数据持久化
+- 数据库外键和级联删除
 
-## 目录结构
+## 项目结构
 
-```
+```text
 C-World/
-├── MD/             # 设计文档(PRD/架构/数据库/API/UI/RAG)
-├── backend/        # FastAPI 后端
-├── frontend/       # Vue3 前端
-└── docker-compose.yml
+├── backend/              # FastAPI 后端
+│   ├── app/api/          # API 路由
+│   ├── app/services/     # 对话、LLM、知识库和 RAG 服务
+│   ├── app/models/       # SQLAlchemy 数据模型
+│   ├── app/tests/        # pytest 自动化测试
+│   └── alembic/          # 数据库迁移
+├── frontend/             # Vue 3 前端
+├── docker-compose.yml    # 全栈和基础设施编排
+└── README.md
 ```
 
-## 快速启动
+## 快速启动：Docker
 
-### 1. 启动 MySQL + Redis
+在项目根目录执行：
 
-```bash
-docker compose up -d
+```powershell
+docker compose up -d --build
 ```
 
-> MySQL 映射到宿主机 **3307**(本机 3306 常被原生 mysqld 占用),Redis 用 6379。
+服务地址：
 
-### 2. 启动后端
+| 服务 | 地址 |
+| --- | --- |
+| 前端 | http://localhost:5173 |
+| 后端 API | http://localhost:8000 |
+| Swagger 文档 | http://localhost:8000/docs |
+| MySQL | localhost:3307 |
+| Redis | localhost:6379 |
 
-```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate   Linux/Mac: source .venv/bin/activate
-pip install -r requirements.txt          # 国内可加: -i https://pypi.tuna.tsinghua.edu.cn/simple
-cp .env.example .env          # 填入 DEEPSEEK_API_KEY
-alembic upgrade head          # 首次运行创建表结构
-uvicorn app.main:app --reload
+查看日志：
+
+```powershell
+docker compose logs -f backend
 ```
 
-- 接口文档:http://localhost:8000/docs
-- 表结构由 Alembic 管理,改动模型后用 `alembic revision --autogenerate` 生成迁移。
+停止服务：
 
-### 3. 启动前端
+```powershell
+docker compose down
+```
 
-```bash
-cd frontend
+## 本地启动后端
+
+先启动 MySQL 和 Redis：
+
+```powershell
+cd D:\BandF\AI\C-World
+docker compose up -d mysql redis
+```
+
+使用项目已有的 Python 虚拟环境：
+
+```powershell
+cd D:\BandF\AI\C-World\backend
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload
+```
+
+如果 PowerShell 不允许激活虚拟环境，可以直接执行：
+
+```powershell
+cd D:\BandF\AI\C-World\backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+后端 API 默认地址为 `http://localhost:8000`，接口文档为 `http://localhost:8000/docs`。
+
+## 本地启动前端
+
+```powershell
+cd D:\BandF\AI\C-World\frontend
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev
 ```
 
-### 4. 走查主流程
+前端开发地址为 `http://localhost:5173`。
 
-注册 → 登录 → 新建会话 → 流式问答 → 知识库上传文件 → 开启「知识库问答」提问。
+常用命令：
+
+```powershell
+npm run type-check
+npm run build
+npm run preview
+```
 
 ## 环境变量
 
-后端 `.env`:
+后端配置文件为 `backend/.env`，可以参考 `backend/.env.example`。
 
-| 变量 | 说明 | 默认值 |
-|---|---|---|
-| `DATABASE_URL` | MySQL 连接串 | `mysql+pymysql://cworld:cworld_pass@localhost:3307/cworld?charset=utf8mb4` |
-| `REDIS_URL` | Redis 连接串 | `redis://localhost:6379/0` |
-| `SECRET_KEY` | JWT 密钥(生产必改,≥32 字符) | `cworld-dev-secret-key-change-in-production-0123456789` |
-| `LLM_MODEL` / `LLM_BASE_URL` / `LLM_API_KEY` | DeepSeek 模型与密钥 | `deepseek-chat` / `https://api.deepseek.com` |
-| `EMBEDDING_PROVIDER` | `local`(本地 bge)或 `openai`(OpenAI 兼容) | `local` |
-| `EMBEDDING_MODEL` | 本地 embedding 模型 | `BAAI/bge-small-zh-v1.5` |
+常用配置：
 
-## 说明
+```dotenv
+DATABASE_URL=mysql+pymysql://cworld:cworld_pass@localhost:3307/cworld?charset=utf8mb4
+REDIS_URL=redis://localhost:6379/0
+SECRET_KEY=请替换为生产环境密钥
+LLM_MODEL=deepseek-chat
+LLM_BASE_URL=https://api.deepseek.com
+LLM_API_KEY=你的模型 API Key
+EMBEDDING_PROVIDER=local
+EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
+```
 
-- **本地 embedding** 依赖 `sentence-transformers`(会拉取 torch,首次下载模型约数百 MB)。如需轻量,将 `EMBEDDING_PROVIDER=openai` 并配置 `EMBEDDING_BASE_URL`/`EMBEDDING_API_KEY` 指向任意 OpenAI 兼容 embedding 服务。
-- `GET /chat/stream` 经 query 传 `message`,超长文本受 URL 长度限制(V1 约定)。
-- Redis 在 V1 已 provision,用于登录限流/缓存的最小用途,后续版本扩展会话缓存等。
-- 上传解析为异步后台任务,文件列表的「解析状态」通过轮询 `/knowledge/list` 刷新。
+如果使用 OpenAI 兼容的 Embedding 服务，可以设置：
+
+```dotenv
+EMBEDDING_PROVIDER=openai
+EMBEDDING_BASE_URL=https://api.openai.com/v1
+EMBEDDING_API_KEY=你的 Embedding API Key
+```
+
+首次使用本地 Embedding 时，`sentence-transformers` 可能会下载模型文件。
+
+## 数据存储与用户隔离
+
+用户、会话和消息存储在 MySQL 中：
+
+```text
+user
+└── conversation
+    └── message
+```
+
+知识库文件和文档切片也按 `user_id` 绑定。Chroma 向量库按用户使用独立 Collection，例如：
+
+```text
+user_1
+user_2
+```
+
+数据库外键关系包括：
+
+- `conversation.user_id -> user.id`
+- `message.conversation_id -> conversation.id`
+- `knowledge_file.user_id -> user.id`
+- `document_chunk.file_id -> knowledge_file.id`
+
+这些关系使用 `ON DELETE CASCADE`。应用层仍会校验 JWT 对应的 `user_id`，数据库约束用于防止孤立数据和越权关联。
+
+更新数据库结构：
+
+```powershell
+cd D:\BandF\AI\C-World\backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+## 自动化测试
+
+安装依赖：
+
+```powershell
+cd D:\BandF\AI\C-World\backend
+.\.venv\Scripts\pip.exe install -r requirements.txt
+```
+
+运行全部测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest app\tests -q
+```
+
+只运行 Agent/RAG 测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest app\tests\test_agent.py -q
+```
+
+只运行认证测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest app\tests\test_auth.py -q
+```
+
+## Agent 与 RAG 流程
+
+```text
+用户问题
+  -> JWT 鉴权
+  -> 读取当前会话历史
+  -> 可选：检索当前用户知识库
+  -> 拼接 System Prompt 和上下文
+  -> 调用 DeepSeek/OpenAI 兼容模型
+  -> SSE 流式返回
+  -> 保存用户消息和 AI 消息
+```
+
+当前知识库处理流程为：
+
+```text
+上传文件 -> 文档解析 -> 文本切片 -> Embedding -> Chroma 向量库 -> 相似度检索
+```
+
+## 常见问题
+
+### 后端无法连接 MySQL
+
+确认 MySQL 容器已启动，并使用本项目默认端口 `3307`：
+
+```powershell
+docker compose ps
+docker compose logs mysql
+```
+
+### `pytest` 找不到
+
+使用项目虚拟环境安装：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pytest
+```
+
+### 前端 TypeScript 提示 `baseUrl` 弃用
+
+当前项目使用 `@/*` 路径别名，TypeScript 5.x 仍需要 `baseUrl` 配合 `paths`。同时项目已开启 `forceConsistentCasingInFileNames`，用于提前发现文件名大小写问题。
+
+### 模型调用失败
+
+检查 `backend/.env` 中的 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL` 是否正确，并确认模型服务可访问。
+

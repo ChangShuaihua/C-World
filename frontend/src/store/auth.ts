@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 
-import { login as apiLogin, register as apiRegister, type User } from '@/api/auth'
+import { getMe as apiGetMe, login as apiLogin, register as apiRegister, updateProfile as apiUpdateProfile, uploadAvatar as apiUploadAvatar, type User } from '@/api/auth'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -24,10 +24,27 @@ export const useAuthStore = defineStore('auth', {
       this.user = user
       localStorage.setItem('cworld_token', token)
     },
+    async restoreSession() {
+      if (!this.token) return
+      try {
+        const { data } = await apiGetMe()
+        this.user = data
+      } catch {
+        this.logout()
+      }
+    },
     logout() {
       this.token = ''
       this.user = null
       localStorage.removeItem('cworld_token')
+    },
+    async updateProfile(payload: { username?: string; current_password?: string; password?: string; avatar?: string }) {
+      const { data } = await apiUpdateProfile(payload)
+      this.user = data
+    },
+    async uploadAvatar(file: File) {
+      const { data } = await apiUploadAvatar(file)
+      this.user = data
     },
   },
 })

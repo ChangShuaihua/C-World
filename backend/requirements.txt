@@ -33,3 +33,6 @@ sentence-transformers
 # 文档解析
 pypdf
 docx2txt
+
+# 测试
+pytest

@@ -22,7 +22,8 @@ async def upload_file(
     content = await file.read()
     if len(content) > settings.MAX_UPLOAD_MB * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"文件过大,最大支持 {settings.MAX_UPLOAD_MB}MB")
-    record, file_path = knowledge_service.save_upload(db, user.id, file.filename, content)
+    knowledge_service.validate_upload(file.filename or "", file.content_type or "", content)
+    record, file_path = knowledge_service.save_upload(db, user.id, file.filename or "upload", content)
     background_tasks.add_task(knowledge_service.process_file, record.id, user.id, file_path)
     return record
 
